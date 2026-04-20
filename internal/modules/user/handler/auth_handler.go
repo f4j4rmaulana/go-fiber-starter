@@ -1,10 +1,12 @@
 package handler
 
 import (
-	"github.com/gofiber/fiber/v2"
+	"context"
 	"go-fiber-starter/internal/middleware"
 	"go-fiber-starter/internal/modules/user/entity"
 	"go-fiber-starter/internal/modules/user/usecase"
+
+	"github.com/gofiber/fiber/v2"
 )
 
 // AuthHandler holds usecase dependency.
@@ -48,6 +50,14 @@ func (h *AuthHandler) Me(c *fiber.Ctx) error {
 			"error": "unauthorized",
 		})
 	}
+
+	// Trigger lazy sync to database
+	// We don't block the request if it fails, but ideally it should succeed
+	go func(claims middleware.JWTClaims) {
+		// Use a background context because Fiber's context is canceled after response sent
+		_ = h.uc.SyncUser(context.Background(), claims)
+	}(claims)
+
 	return c.JSON(entity.UserInfo{
 		UserID: claims.UserID,
 		Email:  claims.Email,

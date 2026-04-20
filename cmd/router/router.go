@@ -12,7 +12,12 @@ import (
 	spatialUC "go-fiber-starter/internal/modules/spatial/usecase"
 
 	authHandler "go-fiber-starter/internal/modules/user/handler"
+	userRepo "go-fiber-starter/internal/modules/user/repository"
 	authUC "go-fiber-starter/internal/modules/user/usecase"
+
+	halamanHandler "go-fiber-starter/internal/modules/halaman/handler"
+	halamanRepo "go-fiber-starter/internal/modules/halaman/repository"
+	halamanUC "go-fiber-starter/internal/modules/halaman/usecase"
 
 	"go-fiber-starter/internal/middleware"
 )
@@ -24,6 +29,7 @@ func Register(app *fiber.App) {
 	registerContent(api)
 	registerSpatial(api)
 	registerAuth(api)
+	registerHalaman(api)
 }
 
 func registerContent(api fiber.Router) {
@@ -47,10 +53,26 @@ func registerSpatial(api fiber.Router) {
 }
 
 func registerAuth(api fiber.Router) {
-	uc := authUC.NewAuthUsecase()
+	repo := userRepo.NewUserRepository()
+	uc := authUC.NewAuthUsecase(repo)
 	h := authHandler.NewAuthHandler(uc)
 
 	g := api.Group("/auth")
 	g.Post("/login", h.Login)
 	g.Get("/me", middleware.JWTMiddleware(), h.Me)
+}
+
+func registerHalaman(api fiber.Router) {
+	repo := halamanRepo.NewHalamanRepository()
+	uc := halamanUC.NewHalamanUsecase(repo)
+	h := halamanHandler.NewHalamanHandler(uc)
+
+	g := api.Group("/halaman", middleware.JWTMiddleware())
+
+	// Open to all authenticated users
+	g.Get("/", h.FindAll)
+	g.Get("/:section", h.FindBySection)
+
+	// Protected strictly to administrator
+	g.Post("/", middleware.RequireRole("administrator"), h.Create)
 }

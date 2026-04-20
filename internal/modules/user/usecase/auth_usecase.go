@@ -10,19 +10,24 @@ import (
 	"strings"
 
 	"go-fiber-starter/config"
+	"go-fiber-starter/internal/middleware"
 	"go-fiber-starter/internal/modules/user/entity"
+	"go-fiber-starter/internal/modules/user/repository"
 )
 
 // AuthUsecase defines the auth business logic contract.
 type AuthUsecase interface {
 	Login(ctx context.Context, req entity.LoginRequest) (*entity.TokenResponse, error)
+	SyncUser(ctx context.Context, claims middleware.JWTClaims) error
 }
 
-type authUsecase struct{}
+type authUsecase struct {
+	repo repository.UserRepository
+}
 
 // NewAuthUsecase returns a new AuthUsecase.
-func NewAuthUsecase() AuthUsecase {
-	return &authUsecase{}
+func NewAuthUsecase(repo repository.UserRepository) AuthUsecase {
+	return &authUsecase{repo: repo}
 }
 
 // Login calls the Keycloak token endpoint with username/password and returns tokens.
@@ -63,4 +68,15 @@ func (u *authUsecase) Login(_ context.Context, req entity.LoginRequest) (*entity
 		return nil, fmt.Errorf("failed to parse token response: %w", err)
 	}
 	return &token, nil
+}
+
+// SyncUser takes parsed JWT claims and ensures they exist in local PostgeSQL.
+func (u *authUsecase) SyncUser(ctx context.Context, claims middleware.JWTClaims) error {
+	// Construct name from first name and last name if possible, or fall back to email
+	name := "Unknown Name"
+	if claims.Email != "" {
+		name = claims.Email
+	}
+	// Upsert to database
+	return u.repo.UpsertUserWithRoles(ctx, claims.UserID, claims.Email, name, claims.Roles)
 }

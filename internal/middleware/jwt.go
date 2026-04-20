@@ -4,10 +4,11 @@ import (
 	"context"
 	"strings"
 
+	"go-fiber-starter/config"
+
 	"github.com/gofiber/fiber/v2"
 	"github.com/lestrrat-go/jwx/v2/jwk"
 	"github.com/lestrrat-go/jwx/v2/jwt"
-	"go-fiber-starter/config"
 )
 
 // JWTClaims holds extracted JWT payload stored in Fiber locals.
@@ -69,6 +70,33 @@ func JWTMiddleware() fiber.Handler {
 		}
 
 		c.Locals("claims", claims)
+		return c.Next()
+	}
+}
+
+// RequireRole guards access so only users with specific role can pass
+func RequireRole(allowedRole string) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		claims, ok := c.Locals("claims").(JWTClaims)
+		if !ok {
+			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+				"error": "unauthorized missing claims",
+			})
+		}
+
+		hasAccess := false
+		for _, role := range claims.Roles {
+			if role == allowedRole {
+				hasAccess = true
+				break
+			}
+		}
+
+		if !hasAccess {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+				"error": "Not Found",
+			})
+		}
 		return c.Next()
 	}
 }
